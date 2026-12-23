@@ -49,6 +49,13 @@ img{display:block;max-width:100%}
   background-size:180px auto;
 }
 
+/* warm flash as the card appears, together with the gong */
+body::after{content:"";position:fixed;inset:0;z-index:58;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 42%,rgba(255,240,190,.85),rgba(255,205,110,.35) 45%,transparent 75%)}
+body.reveal-flash::after{animation:flash 1.4s ease-out}
+@keyframes flash{0%{opacity:0}12%{opacity:1}100%{opacity:0}}
+body.reveal-flash .moon{animation:moonIn 1.3s cubic-bezier(.2,.9,.25,1.15)}
+@keyframes moonIn{from{transform:scale(.82)}to{transform:none}}
+
 /* fireworks: in front of the content, never blocks taps */
 #fx{position:fixed;inset:0;width:100%;height:100%;z-index:61;pointer-events:none}
 
@@ -601,6 +608,7 @@ const EVENT = {
   addressZh: "永安（Vĩnh Yên）",
   mapQuery: "Nhà hàng Norah Vĩnh Yên",       // từ khoá tìm trên Google Maps
   music: "music.mp3",                        // file nhạc đặt cạnh index.html; để trống "" = nhạc tự tạo trong trình duyệt
+  musicIntro: "music-intro.mp3",             // nhạc nhẹ khi chưa mở thư; để trống "" = không phát
   // [bắt đầu, kết thúc, phần, nội dung tiếng Việt, nội dung tiếng Trung, nổi bật: 1 = mục chính, 2 = bốc thăm]
   program: [
     ["17:00", "17:15", "don",  "Đón khách, check-in, phát phiếu bốc thăm, ổn định chỗ ngồi", "迎賓，拍照，發放抽獎券，入座"],
@@ -946,14 +954,49 @@ const music = (() => {
     get el(){ return audio; }
   };
 })();
+
+/* soft music while the envelope is still closed. Browsers only allow sound after the guest has
+   touched the page, so: try at once, otherwise start on the first tap/click/key anywhere. */
+const introMusic = (() => {
+  const a = new Audio(), VOL = .9; let on = false, timer = null;
+  a.loop = true; a.preload = "auto"; a.setAttribute("playsinline", "");
+  if (EVENT.musicIntro) a.src = EVENT.musicIntro;
+  return {
+    get playing(){ return on; },
+    get el(){ return a; },
+    async play(){
+      if (!EVENT.musicIntro) return false;
+      clearInterval(timer); a.volume = VOL;
+      try { await a.play(); } catch(e) { return false; }
+      if (opened) { a.pause(); return false; }      // opened while the file was still loading
+      return on = true;
+    },
+    pause(){ on = false; clearInterval(timer); a.pause(); },
+    fadeOut(){ on = false; clearInterval(timer);
+      timer = setInterval(() => { const v = a.volume - .09; if (v <= 0.01 || a.volume === 1) { clearInterval(timer); a.pause(); } else a.volume = v; }, 60); }
+  };
+})();
 const musicBtn = document.getElementById("musicBtn");
-musicBtn.onclick = () => { music.playing ? music.pause() : music.play(); musicBtn.classList.toggle("playing", music.playing); };
+let muted = false;                                   // the guest switched the music off
+const current = () => opened ? music : introMusic;
+const syncBtn = () => musicBtn.classList.toggle("playing", current().playing);
+musicBtn.onclick = async () => { const m = current(); if (m.playing) { m.pause(); muted = true; } else { muted = false; await m.play(); } syncBtn(); };
+
+const FIRST = ["click","touchend","keydown"];
+const stopWaiting = () => FIRST.forEach(t => document.removeEventListener(t, onFirst, true));
+async function onFirst(e){
+  if (opened) { stopWaiting(); return; }
+  if (e.target.closest && e.target.closest("#envelope, #musicBtn")) return;   // these handle the music themselves
+  if (muted || introMusic.playing || await introMusic.play()) { stopWaiting(); syncBtn(); }
+}
+if (EVENT.musicIntro) musicBtn.classList.add("show");
 
 // stop the music while the page is in the background, resume when the guest comes back
 let resumeMusic = false;
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) { resumeMusic = music.playing; if (resumeMusic) music.pause(); }
-  else if (resumeMusic) { resumeMusic = false; music.play(); }
+  const m = current();
+  if (document.hidden) { resumeMusic = m.playing; if (resumeMusic) m.pause(); }
+  else if (resumeMusic) { resumeMusic = false; m.play(); }
 });
 
 /* ---------- OPEN ENVELOPE ---------- */
@@ -962,16 +1005,21 @@ let opened = false;
 function openLetter(){
   if (opened) return; opened = true;
   env.classList.add("open");
-  music.play(); musicBtn.classList.add("show","playing");
+  stopWaiting(); introMusic.fadeOut();
+  if (!muted) music.play();
+  musicBtn.classList.add("show"); syncBtn();
   petals.burst();
   setTimeout(() => {
     cover.classList.add("gone");
     document.body.classList.remove("locked");
     main.classList.add("show"); main.removeAttribute("aria-hidden"); main.removeAttribute("inert"); cover.setAttribute("inert","");
     window.scrollTo(0,0);
-  }, 1900);
+    document.body.classList.add("reveal-flash"); fireworks.volley();
+  }, 1900);   // music.mp3 opens with a 1.9 s sweep, its gong lands exactly here
 }
 env.addEventListener("click", openLetter);
+FIRST.forEach(t => document.addEventListener(t, onFirst, true));
+introMusic.play().then(ok => { if (ok) { stopWaiting(); syncBtn(); } });
 env.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openLetter(); } });
 
 /* ---------- reveal on scroll ---------- */
@@ -1026,10 +1074,14 @@ const fireworks = (() => {
     });
     x.globalAlpha = 1;
   }
+  // a ring of bursts at the moment the card appears
+  function volley(){
+    fit(); [[.5,.24],[.18,.3],[.82,.3],[.32,.14],[.68,.14],[.1,.52],[.9,.52]].forEach(([px,py],i) => setTimeout(() => explode({ x: W*px, y: H*py, c: pick() }), i*110));
+  }
   let last = performance.now();
   function frame(now){ const dt = Math.min(.05, Math.max(0, (now - last)/1000)); last = now; step(dt, now); requestAnimationFrame(frame); }
   requestAnimationFrame(frame);
-  return { step, get sparks(){ return sparks; } };
+  return { step, volley, get sparks(){ return sparks; } };
 })();
 
 /* ---------- falling blossom petals ---------- */
