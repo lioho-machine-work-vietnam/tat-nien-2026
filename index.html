@@ -15,8 +15,12 @@
 <meta name="theme-color" content="#8e0f14">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400;1,500&family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400;1,500&family=Dancing+Script:wght@600;700&family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400;1,500&family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400;1,500&family=Dancing+Script:wght@600;700&family=LXGW+WenKai+TC:wght@400;700&display=swap" rel="stylesheet">
 <style>
+/* Chinese characters only, so Latin letters and digits keep Poppins */
+@font-face{font-family:"Kai";font-weight:400 700;
+  src:local("DFKai-SB"),local("標楷體"),local("DFKaiShu-SB-Estd-BF"),local("BiauKai"),local("BiauKaiTC-Regular");
+  unicode-range:U+2E80-2FDF,U+3000-30FF,U+3100-312F,U+3400-4DBF,U+4E00-9FFF,U+F900-FAFF,U+FE30-FE4F,U+FF00-FFEF}
 :root{
   --red-900:#5c070b; --red-800:#7a0b10; --red-700:#9b1117; --red-600:#b9161d; --red-500:#d4252b;
   --gold-300:#ffe7a8; --gold-400:#f6d27a; --gold-500:#e3b24f; --gold-600:#c4902f; --gold-700:#9a6b1c;
@@ -26,8 +30,9 @@
   --sans:"Poppins","Be Vietnam Pro", system-ui, sans-serif;
   --serif:var(--sans);
   --script:"Dancing Script", cursive;
-  --han:"LXGW WenKai TC","Noto Serif TC", serif;           /* decorative Chinese */
-  --zh:"Noto Sans TC","Microsoft JhengHei","PingFang TC", sans-serif;  /* readable Chinese */
+  /* Chinese: DFKAI-SB when the device has it, otherwise the similar web font LXGW WenKai TC */
+  --han:"Kai","LXGW WenKai TC","KaiTi","STKaiti", serif;
+  --zh:var(--han);
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
@@ -303,10 +308,13 @@ section{position:relative}
 .closing .co span{padding-left:.1em}
 
 /* language switch */
-#langSw{position:fixed;top:12px;right:12px;z-index:75;display:flex;border:1.5px solid var(--gold-400);border-radius:999px;overflow:hidden;
-  background:rgba(92,7,11,.78);backdrop-filter:blur(4px);box-shadow:0 6px 16px rgba(0,0,0,.3)}
-#langSw button{border:0;background:transparent;color:var(--gold-300);font:600 12.5px var(--sans);padding:7px 14px;cursor:pointer;letter-spacing:.04em}
-#langSw button[aria-pressed="true"]{background:linear-gradient(180deg,#ffe8a8,#e3b24f);color:var(--red-800)}
+#langSw{position:fixed;top:14px;right:14px;z-index:75;display:flex;gap:2px;padding:3px;border-radius:999px;
+  background:rgba(92,9,14,.86);border:1px solid rgba(246,210,122,.45);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#langSw button{border:0;border-radius:999px;background:transparent;color:rgba(255,236,196,.82);font:400 13px/1 var(--sans);min-height:30px;padding:0 13px;cursor:pointer;transition:background .25s,color .25s}
+#langSw button[data-lang="zh"]{font-family:var(--han);font-size:16px;letter-spacing:.06em;padding:0 12px}
+#langSw button:hover{color:#fff3d6}
+#langSw button[aria-pressed="true"]{background:rgba(246,210,122,.2);color:#ffe9b0}
+#langSw button:focus-visible{outline:2px solid var(--gold-300);outline-offset:1px}
 
 /* logo */
 .logo{height:auto;border-radius:4px}
@@ -317,21 +325,23 @@ section{position:relative}
 .slogan{font-weight:500;font-size:15px;color:var(--red-700);margin-top:6px}
 
 /* Chinese typography */
-html[lang="zh-Hant"]{--script:"LXGW WenKai TC","Noto Serif TC", serif}
+html{font-synthesis:none}
+html[lang="zh-Hant"]{--script:var(--han);--sans:"Poppins","Be Vietnam Pro",var(--han);--serif:var(--sans)}
+html[lang="zh-Hant"] :is(.moon .year,.letter .greet,.letter .sign em,.cd-label,.gallery figcaption){font-style:normal}
 html[lang="zh-Hant"] body{font-family:"Poppins",var(--zh)}
-html[lang="zh-Hant"] .letter p{line-height:1.9}
+html[lang="zh-Hant"] .letter p{line-height:1.9;font-size:17px}
 html[lang="zh-Hant"] .cover-top h1{font-size:clamp(34px,9vw,50px);font-weight:700;letter-spacing:.18em;padding-left:.18em}
 html[lang="zh-Hant"] .cover-top .eyebrow{letter-spacing:.2em;padding-left:.2em;font-size:13px}
 html[lang="zh-Hant"] .env-letter strong{font-size:24px;font-weight:700;letter-spacing:.12em;padding-left:.12em}
 html[lang="zh-Hant"] .env-to b{font-size:19px;font-weight:700;letter-spacing:.08em}
 html[lang="zh-Hant"] .moon .co-vn{font-family:var(--han);font-size:calc(var(--d)*.042);letter-spacing:.14em;padding-left:.14em}
 html[lang="zh-Hant"] .moon .title{font-size:calc(var(--d)*.13);font-weight:700;letter-spacing:.12em;padding-left:.12em}
-html[lang="zh-Hant"] .moon .han{font-family:var(--script);font-size:calc(var(--d)*.07);font-weight:700;letter-spacing:0;padding-left:0}
+html[lang="zh-Hant"] .moon .han{font-family:"Dancing Script",cursive;font-size:calc(var(--d)*.07);font-weight:700;letter-spacing:0;padding-left:0}
 html[lang="zh-Hant"] .sec-head h2{font-size:clamp(28px,7.5vw,40px);font-weight:700;letter-spacing:.12em;padding-left:.12em}
 html[lang="zh-Hant"] .big-script{font-size:clamp(32px,8.5vw,52px);font-weight:700;letter-spacing:.1em}
 html[lang="zh-Hant"] .letter p{text-align:left;letter-spacing:.02em}
 html[lang="zh-Hant"] .letter .greet b{font-size:22px;font-weight:700}
-html[lang="zh-Hant"] .tl-item h4{font-family:var(--zh);font-weight:500;letter-spacing:.04em}
+html[lang="zh-Hant"] .tl-item h4{font-family:"Poppins",var(--zh);font-size:18.5px;font-weight:400;letter-spacing:.04em}
 html[lang="zh-Hant"] .tl-item.key h4{font-weight:700}
 html[lang="zh-Hant"] .tl-item .alt{font-family:var(--sans);letter-spacing:0}
 .tl-item .alt{font-family:var(--zh);font-size:14px;color:var(--ink-soft);letter-spacing:.06em}
@@ -382,7 +392,7 @@ html[lang="zh-Hant"] .tl-item .alt{font-family:var(--sans);letter-spacing:0}
       <rect x="20" y="28" width="20" height="8" rx="2" fill="#e3b24f"/>
       <ellipse cx="30" cy="70" rx="28" ry="34" fill="#d4252b"/>
       <g fill="none" stroke="#a01218" stroke-width="1.5"><ellipse cx="30" cy="70" rx="14" ry="34"/><line x1="30" y1="36" x2="30" y2="104"/></g>
-      <text x="30" y="78" font-family="LXGW WenKai TC, Noto Serif TC, serif" font-weight="700" font-size="22" fill="#f6d27a" text-anchor="middle">福</text>
+      <text x="30" y="78" style="font-family:var(--han)" font-weight="700" font-size="22" fill="#f6d27a" text-anchor="middle">福</text>
       <rect x="20" y="102" width="20" height="8" rx="2" fill="#e3b24f"/>
       <g stroke="#e3b24f" stroke-width="1.6"><line x1="24" y1="110" x2="23" y2="146"/><line x1="30" y1="110" x2="30" y2="148"/><line x1="36" y1="110" x2="37" y2="146"/></g>
     </symbol>
@@ -619,22 +629,22 @@ const EVENT = {
     ["17:40", "17:45", "le",   "Khai tiệc – nâng ly", "開席，敬酒", 1],
     ["17:45", "18:00", "an",   "Dùng tiệc, giao lưu tại bàn (dùng tiệc xuyên suốt chương trình)", "餐敘（用餐貫穿全場）"],
     ["18:00", "18:05", "vn",   "Tiết mục “Tết bình an” – Đóng gói", "包裝部舞蹈節目——《新年平安》"],
-    ["18:05", "18:20", "boc",  "Giải Khuyến khích lần 1 (50 giải × 500.000đ)", "鼓勵獎第一輪（50名 × 500.000越盾）", 2],
+    ["18:05", "18:20", "boc",  "Giải Khuyến khích lần 1 (50 giải)", "鼓勵獎第一輪（50名）", 2],
     ["18:20", "18:25", "vn",   "Tiết mục “Tết gòy cưới luông” (Tết rồi cưới luôn) – Tập thể hội độc thân", "單身團體舞蹈節目——《過年就結婚》"],
-    ["18:25", "18:40", "game", "“Đuổi hình bắt chữ”", "《看圖猜字》"],
-    ["18:40", "18:55", "boc",  "Giải Khuyến khích lần 2 (50 giải × 500.000đ)", "鼓勵獎第二輪（50名 × 500.000越盾）", 2],
+    ["18:25", "18:40", "game", "Mini game cùng các phần quà hấp dẫn", "趣味小遊戲，豐富好禮等您拿"],
+    ["18:40", "18:55", "boc",  "Giải Khuyến khích lần 2 (50 giải)", "鼓勵獎第二輪（50名）", 2],
     ["18:55", "19:00", "vn",   "Tiết mục múa “Lá ngọc cành vàng” – Khối văn phòng", "辦公室團隊舞蹈節目——《金枝玉葉》"],
-    ["19:00", "19:10", "boc",  "Giải Tư (30 giải × 1.000.000đ)", "四等獎（30名 × 1.000.000越盾）", 2],
+    ["19:00", "19:10", "boc",  "Giải Tư (30 giải)", "四等獎（30名）", 2],
     ["19:10", "19:15", "vn",   "Tiết mục “Dâu hào môn” – Bộ phận Mài", "研磨部舞蹈節目——《豪門新娘》"],
     ["19:15", "19:20", "vn",   "Tiết mục “Không môn đăng hộ đối” – Bộ phận Mài", "研磨部舞蹈節目——《門不當，戶不對》"],
     ["19:20", "19:30", "boc",  "Giải khách (6 giải – nếu có)", "貴賓加碼獎（6名——如有）", 2],
     ["19:30", "19:35", "vn",   "Tiết mục múa “Sáo mèo Tây Bắc” – QC", "品質部舞蹈節目——《西北苗族蘆笙》"],
-    ["19:35", "19:45", "boc",  "Giải Ba (15 giải × 3.000.000đ)", "三等獎（15名 × 3.000.000越盾）", 2],
+    ["19:35", "19:45", "boc",  "Giải Ba (15 giải)", "三等獎（15名）", 2],
     ["19:45", "19:50", "vn",   "Tiết mục nhảy “Vạn sự như ý”", "塗裝部舞蹈節目——《萬事如意》"],
     ["19:50", "19:55", "vn",   "Tiết mục “Hoa nở sai mùa”", "包裝部舞蹈節目——《花開錯時》"],
-    ["19:55", "20:05", "boc",  "Giải Nhì (6 giải × 6.000.000đ)", "二等獎（6名 × 6.000.000越盾）", 2],
+    ["19:55", "20:05", "boc",  "Giải Nhì (6 giải)", "二等獎（6名）", 2],
     ["20:05", "20:15", "trao", "Trao giải văn nghệ (Khuyến khích → Nhất)", "文藝表演頒獎（鼓勵獎→一等獎）", 1],
-    ["20:15", "20:25", "boc",  "Giải Nhất (3 giải × 10.000.000đ)", "一等獎（3名 × 10.000.000越盾）", 2],
+    ["20:15", "20:25", "boc",  "Giải Nhất (3 giải)", "一等獎（3名）", 2],
     ["20:25", "20:40", "ket",  "Lời cảm ơn & chụp ảnh lưu niệm", "致謝，合照", 1]
   ],
   // tên các phần [tiếng Việt, tiếng Trung]
