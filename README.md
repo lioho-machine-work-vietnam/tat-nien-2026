@@ -4,4 +4,4 @@ Thiệp mời online: phong thư → bấm mở → phát nhạc → trang thư 
 
 - Sửa ngày giờ, địa điểm, chương trình trong khối `EVENT` ở cuối `index.html`.
 
-- Muốn dùng bài nhạc riêng: đặt file `music.mp3` cạnh `index.html` và sửa `music: "music.mp3"` trong khối `EVENT`.
+- Nhạc nền là file `music.mp3` (nhạc tự soạn cho thiệp này). Muốn đổi bài: thay file này, giữ nguyên tên.
