@@ -49,6 +49,10 @@ img{display:block;max-width:100%}
   background-size:180px auto;
 }
 
+/* soft fireworks: sits above the red background, below all content */
+.red-bg{isolation:isolate}
+.fx{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;opacity:.6;filter:blur(1.2px)}
+
 /* ---------- ENVELOPE SCREEN ---------- */
 #cover{
   position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;
@@ -596,7 +600,7 @@ const EVENT = {
   placeZh: "Norah 餐廳",                     // tên nhà hàng bản tiếng Trung
   addressZh: "永安（Vĩnh Yên）",
   mapQuery: "Nhà hàng Norah Vĩnh Yên",       // từ khoá tìm trên Google Maps
-  music: "",                                 // để trống = nhạc ngũ cung tự tạo; muốn dùng bài riêng thì ghi "music.mp3" và đặt file cạnh index.html
+  music: "",                                 // để trống = nhạc xuân tự tạo; muốn dùng bài riêng thì ghi "music.mp3" và đặt file cạnh index.html
   // [bắt đầu, kết thúc, phần, nội dung tiếng Việt, nội dung tiếng Trung, nổi bật: 1 = mục chính, 2 = bốc thăm]
   program: [
     ["17:00", "17:15", "don",  "Đón khách, check-in, phát phiếu bốc thăm, ổn định chỗ ngồi", "迎賓，拍照，發放抽獎券，入座"],
@@ -788,25 +792,33 @@ function tick(){
 tick(); setInterval(tick, 1000);
 
 /* ---------- MUSIC ----------
-   The Tết melody is synthesised once (offline) into a WAV file in memory and played
+   The spring melody is synthesised once (offline) into a WAV file in memory and played
    through a normal <audio> element. That works on every browser, including iPhones
    in silent mode and PCs that block live Web Audio. If EVENT.music points to an mp3,
    that file is used instead. */
 const music = (() => {
-  const N = {G3:196,A3:220,B3:246.94,D4:293.66,E4:329.63,G4:392,A4:440,B4:493.88,D5:587.33,E5:659.25,G5:783.99};
-  const melody = [
-    ["D5",1],["E5",.5],["D5",.5],["B4",1],["A4",1], ["G4",1],["A4",.5],["B4",.5],["D5",2],
-    ["E5",1],["G5",.5],["E5",.5],["D5",1],["B4",1], ["A4",1],["B4",.5],["A4",.5],["G4",2],
-    ["B4",1],["D5",1],["E5",.5],["D5",.5],["B4",1], ["A4",1],["G4",.5],["A4",.5],["B4",2],
-    ["D5",.5],["E5",.5],["D5",.5],["B4",.5],["A4",1],["B4",1], ["G4",3],[null,1]
+  // Three 8-bar parts (4/4): A and C are written for this card, B is the traditional
+  // public-domain tune sung at New Year as "新年好". Notes: "D5 .5" = pitch, beats; "-" = rest.
+  const A = "D5 .5 E5 .5 G5 .5 E5 .5 D5 1 B4 1 A4 .5 B4 .5 D5 .5 B4 .5 A4 1 G4 1 B4 .5 D5 .5 E5 1 D5 .5 E5 .5 G5 1 A5 .5 G5 .5 E5 .5 G5 .5 D5 2 "
+    + "G5 1 E5 .5 G5 .5 D5 .5 E5 .5 B4 1 D5 .5 B4 .5 A4 .5 B4 .5 D5 1 E5 1 G4 .5 A4 .5 B4 .5 D5 .5 A4 .5 B4 .5 D5 .5 E5 .5 G5 1 D5 .5 E5 .5 G5 2";
+  const B = "G5 .5 G5 .5 G5 1 D5 2 B5 .5 B5 .5 B5 1 G5 2 G5 .5 B5 .5 D6 1 D6 2 C6 .5 B5 .5 A5 3 "
+    + "A5 .5 B5 .5 C6 1 C6 2 B5 .5 A5 .5 B5 1 G5 2 G5 .5 B5 .5 A5 1 D5 2 F#5 .5 A5 .5 G5 3";
+  const C = "G5 1.5 A5 .5 G5 1 E5 1 D5 1.5 E5 .5 D5 1 B4 1 A4 .5 B4 .5 D5 .5 E5 .5 G5 1 E5 1 D5 3 - 1 "
+    + "E5 1.5 G5 .5 A5 1 G5 1 E5 .5 G5 .5 E5 .5 D5 .5 B4 1 D5 1 A4 .5 B4 .5 D5 .5 B4 .5 A4 1 D5 1 G4 3 - 1";
+  const PARTS = [
+    { notes: A, chords: "G D Em D C D G G",  flute: 0 },
+    { notes: B, chords: "G G G D D G D G",   flute: 1 },
+    { notes: C, chords: "C G D D C Em D G",  flute: 1 }
   ];
-  const bass = ["G3","D4","E4","B3","G3","D4","A3","D4","G3","E4","D4","B3","A3","D4","G3","G3"];
-  const BEAT = 0.42, PHRASE = 32 * BEAT;
+  const CHORDS = { G:["G2","D3","B3","D4"], D:["D3","A3","D4","F#4"], Em:["E3","B3","E4","G4"], C:["C3","G3","C4","E4"] };
+  const STEP = {C:0,D:2,E:4,"F#":6,F:5,G:7,A:9,B:11};
+  const hz = n => { const m = n.match(/^([A-G]#?)(\d)$/); return 440 * Math.pow(2, (STEP[m[1]] + 12*(+m[2]+1) - 69)/12); };
+  const BEAT = 60/126, PHRASE = 96 * BEAT, TAIL = 2.5;
 
   function buildOut(ac){
     const master = ac.createGain();
     const delay = ac.createDelay(), fb = ac.createGain(), wet = ac.createGain();
-    delay.delayTime.value = BEAT*0.75; fb.gain.value = .28; wet.gain.value = .3;
+    delay.delayTime.value = BEAT*0.75; fb.gain.value = .22; wet.gain.value = .2;
     master.connect(ac.destination); master.connect(delay); delay.connect(fb); fb.connect(delay); delay.connect(wet); wet.connect(ac.destination);
     return master;
   }
@@ -820,11 +832,49 @@ const music = (() => {
     o.connect(f); o2.connect(g2); g2.connect(f); f.connect(g); g.connect(out);
     o.start(t); o2.start(t); o.stop(t+tail*1.7); o2.stop(t+tail*1.7);
   }
+  function flute(ac, out, freq, t, dur, vol){
+    const o = ac.createOscillator(), g = ac.createGain(), lfo = ac.createOscillator(), depth = ac.createGain();
+    o.type = "sine"; o.frequency.value = freq; lfo.frequency.value = 5.5; depth.gain.value = freq*.006;
+    lfo.connect(depth); depth.connect(o.frequency);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t+.05); g.gain.setValueAtTime(vol, t+dur*.75); g.gain.linearRampToValueAtTime(0, t+dur*.98);
+    o.connect(g); g.connect(out); o.start(t); lfo.start(t); o.stop(t+dur); lfo.stop(t+dur);
+  }
+  function drum(ac, out, t, vol, low){
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.frequency.setValueAtTime(low ? 150 : 260, t); o.frequency.exponentialRampToValueAtTime(low ? 62 : 150, t+.12);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + (low ? .38 : .16));
+    o.connect(g); g.connect(out); o.start(t); o.stop(t+.4);
+  }
+  function cymbal(ac, out, t, vol, dur){
+    if (!ac._noise) { const b = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), d = b.getChannelData(0); for (let i=0;i<d.length;i++) d[i] = Math.random()*2-1; ac._noise = b; }
+    const n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    n.buffer = ac._noise; f.type = "highpass"; f.frequency.value = 6000;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t+dur);
+    n.connect(f); f.connect(g); g.connect(out); n.start(t); n.stop(t+dur);
+  }
   function phrase(ac, out, t0){
-    let t = t0;
-    melody.forEach(([n,b]) => { if (n) pluck(ac, out, N[n], t, b*BEAT, .22); t += b*BEAT; });
-    bass.forEach((n,i) => pluck(ac, out, N[n]/2, t0 + i*2*BEAT, 2*BEAT, .12));
-    [0,8,16,24].forEach(i => pluck(ac, out, N.G5*2, t0+i*BEAT, .3, .03));
+    PARTS.forEach((part, pi) => {
+      const at = b => t0 + (pi*32 + b)*BEAT;
+      const tok = part.notes.split(" "); let b = 0;
+      for (let i=0;i<tok.length;i+=2){
+        const len = +tok[i+1];
+        if (tok[i] !== "-"){
+          pluck(ac, out, hz(tok[i]), at(b), len*BEAT, .2);
+          if (part.flute) flute(ac, out, hz(tok[i]), at(b), len*BEAT, .07);
+        }
+        b += len;
+      }
+      part.chords.split(" ").forEach((c, bar) => {
+        const n = CHORDS[c].map(hz), o = bar*4;
+        pluck(ac, out, n[0], at(o), 2*BEAT, .17); pluck(ac, out, n[1], at(o+2), 2*BEAT, .13);
+        [1,3].forEach(x => { pluck(ac, out, n[2], at(o+x), .3, .055); pluck(ac, out, n[3], at(o+x)+.02, .3, .055); });
+        // lion-dance style drum: TÙNG – cắc cắc TÙNG cắc
+        drum(ac, out, at(o), .26, true); drum(ac, out, at(o+1.5), .09, false); drum(ac, out, at(o+2), .2, true); drum(ac, out, at(o+3), .09, false);
+        if (bar % 4 === 3) drum(ac, out, at(o+3.5), .12, false);
+        [1,3].forEach(x => cymbal(ac, out, at(o+x), .035, .09));
+        if (bar === 0) cymbal(ac, out, at(o), .07, .9);
+      });
+    });
   }
   function toWav(samples, sr){
     const buf = new ArrayBuffer(44 + samples.length*2), v = new DataView(buf);
@@ -837,18 +887,17 @@ const music = (() => {
     for (let i=0;i<samples.length;i++) v.setInt16(44+i*2, Math.max(-1, Math.min(1, samples[i]*k)) * 0x7fff, true);
     return new Blob([buf], {type:"audio/wav"});
   }
-  // Render two phrases and keep the second: it already contains the tails of the
-  // previous one, so it loops seamlessly.
+  // Render one phrase plus its ringing tail, then fold the tail onto the start: seamless loop.
   async function renderLoop(){
     const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
     if (!OAC) throw new Error("no offline audio");
-    const sr = 32000, len = Math.ceil(sr*PHRASE*2);
-    const oc = new OAC(1, len, sr);
+    const sr = 32000, n = Math.round(sr*PHRASE);
+    const oc = new OAC(1, n + Math.ceil(sr*TAIL), sr);
     const out = buildOut(oc); out.gain.value = .9;
-    phrase(oc, out, 0); phrase(oc, out, PHRASE);
-    const rendered = await oc.startRendering();
-    const from = Math.round(sr*PHRASE);
-    return URL.createObjectURL(toWav(rendered.getChannelData(0).slice(from, from + Math.round(sr*PHRASE)), sr));
+    phrase(oc, out, 0);
+    const all = (await oc.startRendering()).getChannelData(0), loop = all.slice(0, n);
+    for (let i=n;i<all.length;i++) loop[i-n] += all[i];
+    return URL.createObjectURL(toWav(loop, sr));
   }
 
   const audio = new Audio();
@@ -928,6 +977,57 @@ const lb = document.getElementById("lightbox");
 document.querySelectorAll(".gallery img").forEach(img => img.parentElement.addEventListener("click", () => { lb.querySelector("img").src = img.src; lb.querySelector("img").alt = img.alt; lb.classList.add("show"); }));
 lb.addEventListener("click", () => lb.classList.remove("show"));
 addEventListener("keydown", e => { if (e.key === "Escape") lb.classList.remove("show"); });
+
+/* ---------- soft background fireworks (red sections only) ---------- */
+const fireworks = (() => {
+  const SCALE = .5;            // half resolution: naturally soft and light on phones
+  const COLORS = ["255,226,150","255,196,110","255,170,160","255,240,215","255,140,110"];
+  const rnd = (a,b) => a + Math.random()*(b-a);
+  const stages = [...document.querySelectorAll(".red-bg")].map(el => {
+    const c = document.createElement("canvas"); c.className = "fx"; c.setAttribute("aria-hidden","true"); el.prepend(c);
+    return { el, c, x: c.getContext("2d"), on: false, W: 0, H: 0, rockets: [], sparks: [], next: 0 };
+  });
+  const fit = s => { const W = s.el.clientWidth, H = s.el.clientHeight; if (W === s.W && H === s.H) return; s.W = W; s.H = H; s.c.width = W*SCALE; s.c.height = H*SCALE; s.x.setTransform(SCALE,0,0,SCALE,0,0); };
+  const seen = new IntersectionObserver(es => es.forEach(e => { stages.find(s => s.el === e.target).on = e.isIntersecting; }));
+  stages.forEach(s => seen.observe(s.el));
+  function launch(s){
+    // aim inside the part of the section that is on screen
+    const top = Math.max(0, -s.el.getBoundingClientRect().top), h = Math.min(innerHeight, s.H - top);
+    if (h < 160) return;
+    const side = Math.random() < .5 ? rnd(.06,.3) : rnd(.7,.94);
+    s.rockets.push({ x: s.W*side, y: top + h, ty: top + h*rnd(.12,.55), c: COLORS[Math.random()*COLORS.length|0] });
+  }
+  function explode(s, r){
+    const n = innerWidth < 600 ? 34 : 52, v = rnd(90, innerWidth < 600 ? 130 : 190);
+    for (let i=0;i<n;i++){ const a = i/n*6.283 + rnd(-.05,.05), k = v*(i%2 ? 1 : .6)*rnd(.9,1.1); s.sparks.push({ x:r.x, y:r.y, vx:Math.cos(a)*k, vy:Math.sin(a)*k, t:0, life:rnd(1.3,2.1), c:r.c }); }
+  }
+  function step(s, dt, now){
+    fit(s); const x = s.x;
+    if (now > s.next){ launch(s); s.next = now + rnd(900, 1900); }
+    // fade trails in larger, less frequent steps: tiny steps round to nothing and leave ghost marks
+    s.fade = (s.fade || 0) + dt;
+    if (s.fade >= .05){ x.globalCompositeOperation = "destination-out"; x.fillStyle = `rgba(0,0,0,${Math.min(1, s.fade*5)})`; x.fillRect(0,0,s.W,s.H); s.fade = 0; }
+    x.globalCompositeOperation = "lighter";
+    s.rockets = s.rockets.filter(r => {
+      r.y -= 420*dt; x.fillStyle = `rgba(${r.c},.7)`; x.beginPath(); x.arc(r.x, r.y, 1.8, 0, 7); x.fill();
+      if (r.y <= r.ty){ explode(s, r); return false; } return true;
+    });
+    const drag = Math.pow(.25, dt);
+    s.sparks = s.sparks.filter(p => {
+      p.t += dt; if (p.t >= p.life) return false;
+      p.vx *= drag; p.vy = p.vy*drag + 38*dt; p.x += p.vx*dt; p.y += p.vy*dt;
+      x.fillStyle = `rgba(${p.c},${(1 - p.t/p.life).toFixed(2)})`; x.beginPath(); x.arc(p.x, p.y, 2.2, 0, 7); x.fill(); return true;
+    });
+  }
+  let last = performance.now();
+  function frame(now){
+    const dt = Math.min(.05, Math.max(0, (now - last)/1000)); last = now;
+    stages.forEach(s => { if (s.on && !s.el.classList.contains("gone") && (opened || s.el === cover)) step(s, dt, now); });
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  return { stages, step };
+})();
 
 /* ---------- falling blossom petals ---------- */
 const petals = (() => {
