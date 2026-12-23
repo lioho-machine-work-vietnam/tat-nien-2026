@@ -49,9 +49,8 @@ img{display:block;max-width:100%}
   background-size:180px auto;
 }
 
-/* soft fireworks: sits above the red background, below all content */
-.red-bg{isolation:isolate}
-.fx{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;opacity:.6;filter:blur(1.2px)}
+/* fireworks: in front of the content, never blocks taps */
+#fx{position:fixed;inset:0;width:100%;height:100%;z-index:61;pointer-events:none}
 
 /* ---------- ENVELOPE SCREEN ---------- */
 #cover{
@@ -386,6 +385,7 @@ html[lang="zh-Hant"] .tl-item .alt{font-family:var(--sans);letter-spacing:0}
 </svg>
 
 <canvas id="petals"></canvas>
+<canvas id="fx" aria-hidden="true"></canvas>
 
 <!-- ============ COVER / ENVELOPE ============ -->
 <div id="cover" class="red-bg">
@@ -600,7 +600,7 @@ const EVENT = {
   placeZh: "Norah 餐廳",                     // tên nhà hàng bản tiếng Trung
   addressZh: "永安（Vĩnh Yên）",
   mapQuery: "Nhà hàng Norah Vĩnh Yên",       // từ khoá tìm trên Google Maps
-  music: "",                                 // để trống = nhạc xuân tự tạo; muốn dùng bài riêng thì ghi "music.mp3" và đặt file cạnh index.html
+  music: "music.mp3",                        // file nhạc đặt cạnh index.html; để trống "" = nhạc tự tạo trong trình duyệt
   // [bắt đầu, kết thúc, phần, nội dung tiếng Việt, nội dung tiếng Trung, nổi bật: 1 = mục chính, 2 = bốc thăm]
   program: [
     ["17:00", "17:15", "don",  "Đón khách, check-in, phát phiếu bốc thăm, ổn định chỗ ngồi", "迎賓，拍照，發放抽獎券，入座"],
@@ -903,6 +903,10 @@ const music = (() => {
   const audio = new Audio();
   audio.loop = true; audio.preload = "auto"; audio.setAttribute("playsinline", "");
   let playing = false, ready = false, fadeTimer = null;
+  audio.addEventListener("error", () => {
+    if (!EVENT.music || audio.src.startsWith("blob:")) return;
+    renderLoop().then(url => { audio.src = url; if (playing) playAudio(); }).catch(() => { if (playing) startLive(); });
+  });
   const srcReady = (EVENT.music ? Promise.resolve(EVENT.music) : renderLoop())
     .then(url => { audio.src = url; ready = true; })
     .catch(() => { /* live fallback below */ });
@@ -919,7 +923,9 @@ const music = (() => {
   function stopLive(){ clearInterval(timer); if (ctx) ctx.suspend(); }
 
   function fadeIn(){
-    clearInterval(fadeTimer); audio.volume = 0;
+    clearInterval(fadeTimer);
+    if (audio.currentTime < .1) { audio.volume = .8; return; }   // from the top: keep the opening gong at full level
+    audio.volume = 0;
     fadeTimer = setInterval(() => { audio.volume = Math.min(.8, audio.volume + .05); if (audio.volume >= .8) clearInterval(fadeTimer); }, 80);
   }
   function playAudio(){
@@ -978,55 +984,52 @@ document.querySelectorAll(".gallery img").forEach(img => img.parentElement.addEv
 lb.addEventListener("click", () => lb.classList.remove("show"));
 addEventListener("keydown", e => { if (e.key === "Escape") lb.classList.remove("show"); });
 
-/* ---------- soft background fireworks (red sections only) ---------- */
+/* ---------- fireworks (in front of the page) ---------- */
 const fireworks = (() => {
-  const SCALE = .5;            // half resolution: naturally soft and light on phones
-  const COLORS = ["255,226,150","255,196,110","255,170,160","255,240,215","255,140,110"];
-  const rnd = (a,b) => a + Math.random()*(b-a);
-  const stages = [...document.querySelectorAll(".red-bg")].map(el => {
-    const c = document.createElement("canvas"); c.className = "fx"; c.setAttribute("aria-hidden","true"); el.prepend(c);
-    return { el, c, x: c.getContext("2d"), on: false, W: 0, H: 0, rockets: [], sparks: [], next: 0 };
-  });
-  const fit = s => { const W = s.el.clientWidth, H = s.el.clientHeight; if (W === s.W && H === s.H) return; s.W = W; s.H = H; s.c.width = W*SCALE; s.c.height = H*SCALE; s.x.setTransform(SCALE,0,0,SCALE,0,0); };
-  const seen = new IntersectionObserver(es => es.forEach(e => { stages.find(s => s.el === e.target).on = e.isIntersecting; }));
-  stages.forEach(s => seen.observe(s.el));
-  function launch(s){
-    // aim inside the part of the section that is on screen
-    const top = Math.max(0, -s.el.getBoundingClientRect().top), h = Math.min(innerHeight, s.H - top);
-    if (h < 160) return;
-    const side = Math.random() < .5 ? rnd(.06,.3) : rnd(.7,.94);
-    s.rockets.push({ x: s.W*side, y: top + h, ty: top + h*rnd(.12,.55), c: COLORS[Math.random()*COLORS.length|0] });
+  const c = document.getElementById("fx"), x = c.getContext("2d");
+  const GAP = [500, 1050];     // thời gian giữa 2 quả pháo (mili giây) – số nhỏ hơn = nổ dày hơn
+  const COLORS = ["#ffd84d","#ff9a2e","#ff6fae","#4fe3ff","#7dff8a","#c79bff","#fff6d8"];
+  const rnd = (a,b) => a + Math.random()*(b-a), pick = () => COLORS[Math.random()*COLORS.length|0];
+  const reds = [...document.querySelectorAll(".red-bg:not(#cover)")];
+  let W = 0, H = 0, rockets = [], sparks = [], next = 0, fade = 0;
+  const fit = () => { if (innerWidth === W && innerHeight === H) return; W = innerWidth; H = innerHeight; c.width = W; c.height = H; };
+  // cream sections hold the long text: fewer bursts there so it stays readable
+  const onRed = () => !opened || reds.some(e => { const r = e.getBoundingClientRect(); return r.top < H/2 && r.bottom > H/2; });
+  function launch(){
+    const r = Math.random(), px = r < .4 ? rnd(.06,.3) : r < .8 ? rnd(.7,.94) : rnd(.3,.7);
+    rockets.push({ x: W*px, y: H, ty: H*rnd(.1,.5), c: pick() });
   }
-  function explode(s, r){
-    const n = innerWidth < 600 ? 34 : 52, v = rnd(90, innerWidth < 600 ? 130 : 190);
-    for (let i=0;i<n;i++){ const a = i/n*6.283 + rnd(-.05,.05), k = v*(i%2 ? 1 : .6)*rnd(.9,1.1); s.sparks.push({ x:r.x, y:r.y, vx:Math.cos(a)*k, vy:Math.sin(a)*k, t:0, life:rnd(1.3,2.1), c:r.c }); }
+  function explode(r){
+    const small = W < 600, n = small ? 44 : 72, v = small ? rnd(120,175) : rnd(170,270), c2 = pick();
+    for (let i=0;i<n;i++){
+      const inner = i%3 === 0, a = i/n*6.283 + rnd(-.04,.04), k = v*(inner ? .5 : 1)*rnd(.92,1.08);
+      sparks.push({ x:r.x, y:r.y, vx:Math.cos(a)*k, vy:Math.sin(a)*k, t:0, life:rnd(1.2,2), c: inner ? c2 : r.c, s: rnd(1.5,2.4) });
+    }
   }
-  function step(s, dt, now){
-    fit(s); const x = s.x;
-    if (now > s.next){ launch(s); s.next = now + rnd(900, 1900); }
+  function step(dt, now){
+    fit();
+    if (now > next){ const red = onRed(); launch(); if (red && Math.random() < .3) launch(); next = now + rnd(...GAP)*(red ? 1 : 2.2); }
     // fade trails in larger, less frequent steps: tiny steps round to nothing and leave ghost marks
-    s.fade = (s.fade || 0) + dt;
-    if (s.fade >= .05){ x.globalCompositeOperation = "destination-out"; x.fillStyle = `rgba(0,0,0,${Math.min(1, s.fade*5)})`; x.fillRect(0,0,s.W,s.H); s.fade = 0; }
-    x.globalCompositeOperation = "lighter";
-    s.rockets = s.rockets.filter(r => {
-      r.y -= 420*dt; x.fillStyle = `rgba(${r.c},.7)`; x.beginPath(); x.arc(r.x, r.y, 1.8, 0, 7); x.fill();
-      if (r.y <= r.ty){ explode(s, r); return false; } return true;
-    });
-    const drag = Math.pow(.25, dt);
-    s.sparks = s.sparks.filter(p => {
+    fade += dt;
+    if (fade >= .04){ x.globalCompositeOperation = "destination-out"; x.globalAlpha = Math.min(1, fade*6); x.fillStyle = "#000"; x.fillRect(0,0,W,H); fade = 0; }
+    x.globalCompositeOperation = "source-over"; x.lineCap = "round";
+    const line = (p, ox, oy, w) => { x.strokeStyle = p.c; x.lineWidth = w; x.beginPath(); x.moveTo(ox,oy); x.lineTo(p.x,p.y+.01); x.stroke(); };
+    x.globalAlpha = .9;
+    rockets = rockets.filter(r => { const oy = r.y; r.y -= H*.75*dt; line(r, r.x, oy, 2.2); if (r.y <= r.ty){ explode(r); return false; } return true; });
+    const drag = Math.pow(.22, dt);
+    sparks = sparks.filter(p => {
       p.t += dt; if (p.t >= p.life) return false;
-      p.vx *= drag; p.vy = p.vy*drag + 38*dt; p.x += p.vx*dt; p.y += p.vy*dt;
-      x.fillStyle = `rgba(${p.c},${(1 - p.t/p.life).toFixed(2)})`; x.beginPath(); x.arc(p.x, p.y, 2.2, 0, 7); x.fill(); return true;
+      const ox = p.x, oy = p.y, q = p.t/p.life;
+      p.vx *= drag; p.vy = p.vy*drag + 45*dt; p.x += p.vx*dt; p.y += p.vy*dt;
+      x.globalAlpha = (1 - q*q) * (q > .6 ? rnd(.35,1) : 1);   // twinkle at the end
+      line(p, ox, oy, p.s); return true;
     });
+    x.globalAlpha = 1;
   }
   let last = performance.now();
-  function frame(now){
-    const dt = Math.min(.05, Math.max(0, (now - last)/1000)); last = now;
-    stages.forEach(s => { if (s.on && !s.el.classList.contains("gone") && (opened || s.el === cover)) step(s, dt, now); });
-    requestAnimationFrame(frame);
-  }
+  function frame(now){ const dt = Math.min(.05, Math.max(0, (now - last)/1000)); last = now; step(dt, now); requestAnimationFrame(frame); }
   requestAnimationFrame(frame);
-  return { stages, step };
+  return { step, get sparks(){ return sparks; } };
 })();
 
 /* ---------- falling blossom petals ---------- */
